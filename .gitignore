@@ -1,0 +1,33 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Local secrets and machine-specific files
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+
+# Generated outputs and caches
+results/
+artifacts/
+
+# Large or optional local assets
+data/*
+!data/README.md
+tmp_papers/
+external_models/
+Others/
+
+# Packaging byproducts
+build/
+dist/
+*.egg-info/

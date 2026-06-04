@@ -1,0 +1,350 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=2pt}
+\setlength{\columnsep}{0.25in}
+\pagestyle{plain}
+
+\title{\textbf{Human-Rewrite Scaffold}\\KGC: Multi-Evidence Open Information Extraction for Trusted Knowledge Graph Construction}
+\author{Anonymous Submission}
+\date{}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\begin{center}
+\fbox{\parbox{0.94\textwidth}{
+\textbf{Use note.} This file is a human-author scaffold built from the local experiment repository. It is intentionally not a finished submission draft. Before any AAAI submission, replace the prose with your own writing and move the content into the official AAAI-26 author kit.
+}}
+\end{center}
+\vspace{0.5em}
+]
+
+\begin{abstract}
+\textbf{Rewrite this section manually.} The abstract should cover five points in about 170--220 words:
+\begin{itemize}
+\item Problem: OpenIE systems optimized for benchmark F1 are not enough for trusted KG write-back and downstream reliability.
+\item Method: a four-stage pipeline with structured candidate generation, multi-evidence scoring, calibration plus risk control, and benchmark-aware KG export.
+\item Main extraction result: the best CaRB official result recorded in this repository is close to strong public references.
+\item Main downstream result: trusted KG improves reliability-oriented metrics on WebNLG, with consistent secondary gains on KELM.
+\item Main module result: Stage2 improves ranking quality and helps final metrics on retained API ablations.
+\end{itemize}
+\end{abstract}
+
+\section{Introduction}
+\textbf{Suggested page budget:} about 0.9--1.1 pages.
+
+\begin{itemize}
+\item Paragraph 1: motivate the mismatch between benchmark-oriented OpenIE and reliable knowledge graph construction. The repository consistently frames the problem as a pipeline from extraction to verification, calibration, risk control, and trusted KG write-back.
+\item Paragraph 2: state the paper's position clearly. The goal is not ``a new extractor only'' but a trustworthy OpenIE-to-KG framework with explicit uncertainty handling and abstention.
+\item Paragraph 3: explain why the benchmark/export distinction matters. Official OpenIE scorers reward surface-form overlap, while KG construction benefits from normalized relations and graph-level consistency. Your repo's key architectural move is to separate these two targets.
+\item Paragraph 4: summarize the evidence. Extraction is competitive on CaRB, downstream reliability improves on WebNLG and KELM, and Stage2 has retained positive ablation evidence.
+\item End with 3 contributions, kept precise:
+\begin{itemize}
+\item a four-stage trusted OpenIE-to-KG framework;
+\item a unified evidence representation with calibration and risk-aware decisions;
+\item an experimental study showing competitive extraction and stronger downstream reliability.
+\end{itemize}
+\end{itemize}
+
+\section{Related Work}
+\textbf{Suggested page budget:} about 0.5--0.7 pages.
+
+\begin{itemize}
+\item OpenIE benchmarks and models: OIE2016, CaRB, SpanOIE, Multi$^2$OIE, OIE@OIA, DragonIE, IMoJIE.
+\item KG construction with LLMs: EDC and CoDe-KG are the most directly relevant systems already present in this repository.
+\item Reliability, calibration, and abstention: cite Platt scaling and modern neural calibration. Add one or two abstention or selective prediction papers if you want the risk-control part to look better grounded.
+\item Differentiator to emphasize: existing OpenIE work usually optimizes extraction quality, while existing KG construction work often lacks benchmark-aware OpenIE export and confidence calibration tied to write-back decisions.
+\end{itemize}
+
+\section{Method}
+\textbf{Suggested page budget:} about 1.5--1.8 pages.
+
+\subsection{Problem Formulation}
+\begin{itemize}
+\item Define each input text segment $x_i$ and candidate triple $c=(s,r,o)$.
+\item State that the system predicts both a confidence and a decision from \{accept, correct/revise, abstain, reject\}.
+\item State that only accepted facts are written into the trusted KG.
+\item Make the dual-output objective explicit:
+\begin{itemize}
+\item surface-form export for benchmark evaluation;
+\item normalized write-back for KG use.
+\end{itemize}
+\end{itemize}
+
+\subsection{Overview}
+\begin{itemize}
+\item Stage 1: structured primary extraction with auxiliary LLM recall.
+\item Stage 2: unified multi-evidence scoring.
+\item Stage 3: calibration and risk-aware decision control.
+\item Stage 4: trusted KG construction and benchmark-aware export.
+\end{itemize}
+
+\subsection{Stage 1: Candidate Generation}
+\begin{itemize}
+\item The primary extractor in this repo is predicate-centric and span-controlled rather than purely generative.
+\item It uses explicit boundary control and heuristic predicate windows to produce stable subject-relation-object candidates.
+\item Auxiliary LLM extraction is used as a recall source, not as the only extraction path.
+\item The paper should stress role separation: structured extraction for control and stable spans, LLM assistance for recall and later verification.
+\end{itemize}
+
+\subsection{Stage 2: Unified Evidence Scoring}
+\begin{itemize}
+\item Define the evidence vector as a fusion of lexical support, semantic refutation, type plausibility, extractor agreement, tuple style quality, precision risk, and graph consistency.
+\item Tie this directly to the code: the local implementation exposes features such as \texttt{semantic\_support\_score}, \texttt{semantic\_refute\_score}, \texttt{type\_match\_score}, \texttt{graph\_consistency\_score}, \texttt{precision\_risk\_score}, \texttt{structured\_safe\_confidence\_score}, and \texttt{llm\_penalty\_confidence\_score}.
+\item Use one compact equation:
+\[
+p_{\mathrm{raw}}(c)=\sigma\!\left(\mathbf{w}^{\top}\mathbf{e}(c)+b\right).
+\]
+\item Mention that the scorer is trained when gold triples are available and falls back to prior weights otherwise.
+\end{itemize}
+
+\subsection{Stage 3: Calibration and Risk Control}
+\begin{itemize}
+\item The repository uses Platt-style calibration and optionally isotonic calibration.
+\item Uncertainty is split into epistemic and aleatoric components.
+\item Risk control uses two thresholds to map calibrated confidence into accept, correct, abstain, and reject.
+\item The trusted-KG story depends on this section. Write explicitly that abstention is a feature, not a failure mode.
+\end{itemize}
+
+\subsection{Stage 4: Review, KG Write-Back, and Export}
+\begin{itemize}
+\item \texttt{CorrectDecisionReviewer} revisits uncertain candidates and can promote them to accept.
+\item The KG builder tracks graph density, path support, and functional-relation conflicts.
+\item The core methodological point is the split between normalized KG write-back and surface-form benchmark export.
+\end{itemize}
+
+\section{Experimental Setup}
+\textbf{Suggested page budget:} about 0.7--0.9 pages.
+
+\subsection{Datasets}
+\begin{itemize}
+\item Main extraction benchmarks: CaRB (628 samples), OIE2016 (591), Re-OIE2016 (580).
+\item Supplementary extraction benchmark: LSOIE, but only as appendix because it uses exact tuple matching.
+\item Downstream reliability: WebNLG and KELM.
+\end{itemize}
+
+\subsection{Baselines and Comparisons}
+\begin{itemize}
+\item Public reference points for CaRB: OIE@OIA and DragonIE.
+\item Same-backend replay baselines in this repo: DetIE263 replay and CompactIE replay.
+\item Within-repo extraction variants: structured only, LLM zero-shot only, LLM one-shot only, EDC-style extractor only, CoDe-KG-style extractor only.
+\item Important caution to state in the paper: EDC-style and CoDe-KG-style numbers here are internal engineering reproductions, not the official numbers reported by those papers.
+\end{itemize}
+
+\subsection{Metrics}
+\begin{itemize}
+\item OpenIE official precision, recall, F1.
+\item Internal confidence metrics: AUC-PR and ECE.
+\item Internal KG metric: MRR.
+\item Downstream reliability metrics: accuracy, hallucination rate, supported traceability, and macro-F1 for claim verification.
+\end{itemize}
+
+\subsection{Implementation Notes}
+\begin{itemize}
+\item The repo uses dataset-specific profiles and benchmark-aware export strategies.
+\item The main API-based runs use a structured primary backend, LLM verification, and second-pass review.
+\item Keep the writeup honest: this is a systems paper with learned scoring and calibration, not a fully end-to-end neural backbone trained from scratch.
+\end{itemize}
+
+\section{Results}
+\textbf{Suggested page budget:} about 2.0--2.3 pages.
+
+\subsection{Extraction Competitiveness on CaRB}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Setting & F1 \\
+\midrule
+KGC (best recorded in repo) & CaRB official & 0.5022 \\
+KGC (2026-03-30 rerun) & CaRB official & 0.5010 \\
+OIE@OIA & public reference & 0.5110 \\
+DragonIE & public reference & 0.5510 \\
+\bottomrule
+\end{tabular}
+\caption{CaRB official comparison. Use this table for the scoped extraction-competitiveness claim. The comparison is informative rather than fully controlled because training pipelines differ across papers.}
+\label{tab:carb_public}
+\end{table}
+
+\begin{itemize}
+\item Main claim language: the method is competitive on CaRB official evaluation and remains close to strong public systems.
+\item Do not say SOTA unless you add a stronger unified baseline study.
+\item Safe quantitative sentence: the best recorded result in this repo is within 0.0088 F1 of OIE@OIA on CaRB official evaluation.
+\end{itemize}
+
+\subsection{Same-Backend Comparison}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & OpenIE F1 & AUC-PR & ECE & KG MRR \\
+\midrule
+Our structured extractor & 0.4219 & 0.8083 & 0.1099 & 0.6594 \\
+DetIE263 replay & 0.3882 & 0.8241 & 0.0098 & 0.6631 \\
+CompactIE replay & 0.3640 & 0.7933 & 0.0074 & 0.7212 \\
+\bottomrule
+\end{tabular}
+\caption{Same-backend CaRB comparison inside the local trusted-KG pipeline. The claim here should stay scoped to extraction quality under a shared backend.}
+\label{tab:carb_same_backend}
+\end{table}
+
+\begin{itemize}
+\item This is the cleanest controlled comparison already available in the repo.
+\item Safe interpretation: under the same trusted-KG backend, the local structured extractor is strongest on OpenIE F1.
+\item Also state the nuance that DetIE and CompactIE stay competitive on some reliability or KG metrics.
+\end{itemize}
+
+\subsection{Within-Repo Main Three-Dataset Comparison}
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Dataset & Method & Precision & Recall & F1 \\
+\midrule
+CaRB & KGC Default & 0.7136 & 0.3807 & 0.4965 \\
+CaRB & Structured only & 0.3481 & 0.2402 & 0.2842 \\
+CaRB & LLM zero-shot only & 0.6391 & 0.3978 & 0.4903 \\
+CaRB & LLM one-shot only & 0.7382 & 0.3943 & 0.5141 \\
+\midrule
+OIE2016 & KGC Default & 0.6338 & 0.6138 & 0.6236 \\
+OIE2016 & Structured only & 0.5783 & 0.5534 & 0.5656 \\
+OIE2016 & LLM zero-shot only & 0.5794 & 0.4655 & 0.5163 \\
+OIE2016 & LLM one-shot only & 0.7179 & 0.4695 & 0.5678 \\
+\midrule
+Re-OIE2016 & KGC Default & 0.6720 & 0.6149 & 0.6422 \\
+Re-OIE2016 & Structured only & 0.6495 & 0.5929 & 0.6199 \\
+Re-OIE2016 & LLM zero-shot only & 0.6510 & 0.5269 & 0.5824 \\
+Re-OIE2016 & LLM one-shot only & 0.7728 & 0.5393 & 0.6353 \\
+\bottomrule
+\end{tabular}
+\caption{Within-repo official OpenIE comparison. This is useful for explaining the structured-plus-LLM tradeoff, but it should not be presented as a public leaderboard result.}
+\label{tab:main_three_repo}
+\end{table*}
+
+\begin{itemize}
+\item Strongest interpretation: the full pipeline is best within this same setup on OIE2016 and Re-OIE2016, while CaRB remains slightly below one-shot LLM because the trusted backend is more conservative on recall.
+\item This supports the paper's central framing: the pipeline is optimized for trustworthy write-back, not only raw benchmark recall.
+\end{itemize}
+
+\subsection{Downstream Reliability}
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Task & Dataset / System & Accuracy & Hallucination & Traceability \\
+\midrule
+Factoid QA & WebNLG text\_rag & 0.8167 & 0.7627 & 0.2373 \\
+Factoid QA & WebNLG rag\_kg\_trusted & 0.9000 & 0.3051 & 0.6949 \\
+Factoid QA & KELM text\_rag & 0.9400 & 0.9082 & 0.0918 \\
+Factoid QA & KELM rag\_kg\_trusted & 0.9400 & 0.7959 & 0.2041 \\
+\midrule
+Claim Verif. & WebNLG text\_rag & 0.9556 & 0.8235 & 0.1765 \\
+Claim Verif. & WebNLG rag\_kg\_trusted & 0.9667 & 0.4423 & 0.5577 \\
+Claim Verif. & KELM text\_rag & 0.8333 & 0.9138 & 0.0862 \\
+Claim Verif. & KELM rag\_kg\_trusted & 0.8500 & 0.8333 & 0.1667 \\
+\bottomrule
+\end{tabular}
+\caption{Downstream reliability results. For claim verification, add Macro-F1 in prose: WebNLG 0.9482 $\rightarrow$ 0.9617 and KELM 0.8317 $\rightarrow$ 0.8503.}
+\label{tab:downstream}
+\end{table*}
+
+\begin{itemize}
+\item This is the strongest practical story in the repository.
+\item Phrase the finding carefully: trusted KG improves reliability-oriented metrics and often improves raw quality, but the central gain is reduced unsupported answers and better traceability.
+\item WebNLG should be the headline dataset. KELM is secondary support showing the same trend under a different corpus.
+\end{itemize}
+
+\subsection{Why Stage2 Matters}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Dataset & Variant & F1 & AUC-PR & $\Delta$AUC \\
+\midrule
+WebNLG-100 API & full & 0.3778 & 0.6778 & +0.0256 \\
+WebNLG-100 API & no\_stage2 & 0.3734 & 0.6675 & +0.0000 \\
+OIE2016-200 API & full & 0.4212 & 0.7836 & +0.0592 \\
+OIE2016-200 API & no\_stage2 & 0.4034 & 0.7266 & +0.0000 \\
+\bottomrule
+\end{tabular}
+\caption{Retained API ablations for Stage2. $\Delta$AUC is the gain of Stage2 raw ranking AUC-PR over extraction-confidence-only ranking.}
+\label{tab:stage2}
+\end{table}
+
+\begin{itemize}
+\item This section should say Stage2 is the evidence-fusion and reranking module.
+\item Safe claim language: on retained API ablations, Stage2 consistently improves ranking quality and also improves final metrics on WebNLG-100 and OIE2016-200.
+\item Do not claim uniformly positive gains on every ablation in the repository.
+\end{itemize}
+
+\subsection{Reviewer and Write-Back Analysis}
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Dataset & Reviewed & Promoted & Rejected & Norm.+Prom. \\
+\midrule
+CaRB & 420 & 99 & 274 & 95 \\
+OIE2016 & 850 & 309 & 457 & 251 \\
+Re-OIE2016 & 1639 & 995 & 509 & 715 \\
+\bottomrule
+\end{tabular}
+\caption{CorrectDecisionReviewer summary. ``Norm.+Prom.'' is the number of normalized candidates that were promoted to accept.}
+\label{tab:review}
+\end{table}
+
+\begin{itemize}
+\item This table helps justify the split between uncertain candidates and accepted facts.
+\item Strongest interpretation: the second-pass reviewer is not merely filtering noise; it also converts uncertain but salvageable candidates into accepted facts, especially on Re-OIE2016.
+\end{itemize}
+
+\section{Discussion and Limitations}
+\textbf{Suggested page budget:} about 0.5--0.7 pages.
+
+\begin{itemize}
+\item CaRB recall is still the main weakness under conservative risk control.
+\item The strongest public extraction comparison is still only CaRB. A stronger paper would add more fully controlled external baselines.
+\item Calibration is improved but not solved; ECE on OIE2016 and Re-OIE2016 remains nontrivial.
+\item Some comparisons are engineering reproductions rather than official published baselines.
+\item LSOIE, NYT10, and mixed-signal ablations should stay out of the main claim.
+\item If space permits, add a short ``threats to validity'' paragraph covering benchmark mismatch, API dependence, and missing significance tests.
+\end{itemize}
+
+\section{Conclusion}
+\textbf{Suggested page budget:} about 0.2--0.3 pages.
+
+\begin{itemize}
+\item Conclude that the work is best understood as a trustworthy OpenIE-to-KG framework.
+\item Re-state the two strongest takeaways:
+\begin{itemize}
+\item competitive extraction on CaRB and strong within-repo results on OIE2016 and Re-OIE2016;
+\item clearer downstream reliability gains than raw-answer-only baselines on WebNLG and KELM.
+\end{itemize}
+\item End by pointing to future work on stronger Stage-1 extraction, better CaRB recall, and larger-scale reliability evaluation.
+\end{itemize}
+
+\section*{Appendix Plan}
+\begin{itemize}
+\item Full same-backend or synthetic QA tables for CaRB, OIE2016, and Re-OIE2016.
+\item Tuned mock ablations.
+\item LSOIE and NYT10 supplementary experiments.
+\item Extra implementation details for dataset profiles and benchmark-aware export.
+\item Reproducibility checklist after references.
+\end{itemize}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
